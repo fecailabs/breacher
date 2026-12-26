@@ -1,0 +1,9 @@
+[package]
+name = "breacher"
+version = "0.1.0"
+edition = "2021"
+description = "Public CVE verification runner with evidence-based verdicts for authorised exploitation testing"
+license = "MIT"
+readme = "README.md"
+
+[dependencies]
