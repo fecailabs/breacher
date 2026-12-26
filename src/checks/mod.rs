@@ -1,11 +1,13 @@
 pub mod actuator;
 pub mod apachedouble;
 pub mod apachetraversal;
+pub mod banner;
 pub mod ciscotraversal;
 pub mod envfile;
 pub mod gitconfig;
 pub mod log4shell;
 pub mod pulsetraversal;
+pub mod rangeoverflow;
 
 use std::time::Duration;
 
@@ -66,6 +68,8 @@ pub fn registry() -> Vec<Box<dyn Check>> {
         Box::new(actuator::Actuator),
         Box::new(envfile::EnvFile),
         Box::new(gitconfig::GitConfig),
+        Box::new(rangeoverflow::RangeOverflow),
+        Box::new(banner::Banner),
     ]
 }
 

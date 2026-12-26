@@ -71,7 +71,7 @@ pub struct MockServer {
 
 impl MockServer {
     pub fn start(routes: &[MockRoute]) -> MockServer {
-        Self::build(routes.to_vec(), None, false)
+        Self::build(routes.to_vec(), None, false, Vec::new())
     }
 
     pub fn with_callback(
@@ -84,17 +84,23 @@ impl MockServer {
             routes.to_vec(),
             Some((addr, callback_line.to_string())),
             false,
+            Vec::new(),
         )
     }
 
     pub fn erroring() -> MockServer {
-        Self::build(Vec::new(), None, true)
+        Self::build(Vec::new(), None, true, Vec::new())
+    }
+
+    pub fn start_sequence(replies: &[MockReply]) -> MockServer {
+        Self::build(Vec::new(), None, false, replies.to_vec())
     }
 
     fn build(
         routes: Vec<MockRoute>,
         callback: Option<(SocketAddr, String)>,
         drop_connections: bool,
+        sequence: Vec<MockReply>,
     ) -> MockServer {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let addr = listener.local_addr().unwrap();
@@ -104,11 +110,19 @@ impl MockServer {
         let worker_requests = Arc::clone(&requests);
         let worker_closed = Arc::clone(&closed);
         let worker = thread::spawn(move || {
+            let mut sequence_index = 0usize;
             while !worker_closed.load(Ordering::Relaxed) {
                 match listener.accept() {
                     Ok((stream, _peer)) => {
                         if drop_connections {
                             drop(stream);
+                        } else if sequence_index < sequence.len() {
+                            let reply = sequence[sequence_index].clone();
+                            sequence_index += 1;
+                            handle_sequence_connection(stream, &reply, &worker_requests);
+                        } else if !sequence.is_empty() {
+                            let reply = MockReply::text(404, "Not Found", "not found\n");
+                            handle_sequence_connection(stream, &reply, &worker_requests);
                         } else {
                             handle_connection(stream, &routes, &callback, &worker_requests);
                         }
@@ -171,21 +185,7 @@ fn handle_connection(
     callback: &Option<(SocketAddr, String)>,
     requests: &Mutex<Vec<String>>,
 ) {
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(1000)));
-    let mut buffer = Vec::new();
-    let mut chunk = [0u8; 512];
-    loop {
-        match stream.read(&mut chunk) {
-            Ok(0) | Err(_) => break,
-            Ok(count) => {
-                buffer.extend_from_slice(&chunk[..count]);
-                if buffer.len() > 8192 || find_terminator(&buffer) {
-                    break;
-                }
-            }
-        }
-    }
-    let raw = String::from_utf8_lossy(&buffer).into_owned();
+    let raw = read_request(&mut stream);
     let path = raw
         .lines()
         .next()
@@ -213,6 +213,37 @@ fn handle_connection(
             &MockReply::text(404, "Not Found", "not found\n"),
         ),
     }
+}
+
+fn handle_sequence_connection(
+    mut stream: TcpStream,
+    reply: &MockReply,
+    requests: &Mutex<Vec<String>>,
+) {
+    let raw = read_request(&mut stream);
+    requests
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(raw);
+    write_response(&mut stream, reply);
+}
+
+fn read_request(stream: &mut TcpStream) -> String {
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(1000)));
+    let mut buffer = Vec::new();
+    let mut chunk = [0u8; 512];
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) | Err(_) => break,
+            Ok(count) => {
+                buffer.extend_from_slice(&chunk[..count]);
+                if buffer.len() > 8192 || find_terminator(&buffer) {
+                    break;
+                }
+            }
+        }
+    }
+    String::from_utf8_lossy(&buffer).into_owned()
 }
 
 fn find_terminator(buffer: &[u8]) -> bool {

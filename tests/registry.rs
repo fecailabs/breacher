@@ -11,7 +11,21 @@ use breacher::verdict::Verdict;
 #[test]
 fn registry_ids_are_unique_and_described() {
     let checks = registry();
-    assert!(!checks.is_empty());
+    assert_eq!(checks.len(), 10);
+    let expected = [
+        "cve-2021-41773",
+        "cve-2021-42013",
+        "cve-2020-3452",
+        "cve-2019-11510",
+        "cve-2021-44228",
+        "actuator",
+        "envfile",
+        "gitconfig",
+        "cve-2017-7529",
+        "banner",
+    ];
+    let ids: Vec<&str> = checks.iter().map(|check| check.id()).collect();
+    assert_eq!(ids, expected);
     let mut seen = Vec::new();
     for check in &checks {
         assert!(!seen.contains(&check.id()), "duplicate id {}", check.id());
@@ -32,6 +46,9 @@ fn every_check_is_runnable_against_a_plain_404_target() {
         if result.id == "cve-2021-44228" {
             assert_eq!(result.verdict, Verdict::Unknown);
             assert!(result.reason.contains("needs-oob"));
+        } else if result.id == "banner" {
+            assert_eq!(result.verdict, Verdict::Unknown);
+            assert!(result.reason.contains("no-regex"));
         } else {
             assert_eq!(
                 result.verdict,

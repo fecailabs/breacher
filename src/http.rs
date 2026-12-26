@@ -141,9 +141,13 @@ impl Response {
 
     pub fn excerpt(&self) -> String {
         let mut out = self.status_line();
-        if let Some(content_type) = self.header("content-type") {
-            out.push_str("\r\ncontent-type: ");
-            out.push_str(content_type);
+        for name in ["server", "x-powered-by", "content-type"] {
+            if let Some(value) = self.header(name) {
+                out.push_str("\r\n");
+                out.push_str(name);
+                out.push_str(": ");
+                out.push_str(value);
+            }
         }
         let head: String = self.body_text().chars().take(200).collect();
         if !head.is_empty() {
