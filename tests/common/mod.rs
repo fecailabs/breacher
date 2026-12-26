@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod json;
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
