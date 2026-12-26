@@ -160,6 +160,32 @@ pub fn fetch(ctx: &RunContext, request: &Request) -> Result<Response, String> {
     http::send(ctx.target, request, ctx.timeout).map_err(|err| err.to_string())
 }
 
+pub fn probe_shell(ctx: &RunContext, meta: &Meta, paths: &[&str]) -> Option<CheckResult> {
+    for path in paths {
+        let mut request = Request::get(path);
+        request.method = "POST".to_string();
+        request.headers = vec![("Content-Type".to_string(), "text/plain".to_string())];
+        request.body = Some("echo; id".to_string());
+        if let Ok(response) = fetch(ctx, &request) {
+            let text = String::from_utf8_lossy(&response.body);
+            if response.status == 200 && text.contains("uid=") {
+                let evidence = vec![record(&request, &response)];
+                return Some(
+                    CheckResult::new(
+                        meta.id,
+                        meta.cve,
+                        meta.title,
+                        Verdict::Vulnerable,
+                        format!("benign id command output observed from {path}"),
+                    )
+                    .with_evidence(evidence),
+                );
+            }
+        }
+    }
+    None
+}
+
 pub fn record(request: &Request, response: &Response) -> Evidence {
     Evidence::new(request.excerpt(), response.excerpt())
 }
