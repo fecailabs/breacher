@@ -4,6 +4,7 @@ pub mod apachetraversal;
 pub mod ciscotraversal;
 pub mod envfile;
 pub mod gitconfig;
+pub mod log4shell;
 pub mod pulsetraversal;
 
 use std::time::Duration;
@@ -61,6 +62,7 @@ pub fn registry() -> Vec<Box<dyn Check>> {
         Box::new(apachedouble::ApacheDouble),
         Box::new(ciscotraversal::CiscoTraversal),
         Box::new(pulsetraversal::PulseTraversal),
+        Box::new(log4shell::Log4Shell),
         Box::new(actuator::Actuator),
         Box::new(envfile::EnvFile),
         Box::new(gitconfig::GitConfig),

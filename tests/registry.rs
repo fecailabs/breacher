@@ -29,12 +29,17 @@ fn every_check_is_runnable_against_a_plain_404_target() {
     let results = run_selected(&target, &registry(), &options);
     assert_eq!(results.len(), registry().len());
     for result in &results {
-        assert_eq!(
-            result.verdict,
-            Verdict::Patched,
-            "check {} should treat a 404 as patched",
-            result.id
-        );
+        if result.id == "cve-2021-44228" {
+            assert_eq!(result.verdict, Verdict::Unknown);
+            assert!(result.reason.contains("needs-oob"));
+        } else {
+            assert_eq!(
+                result.verdict,
+                Verdict::Patched,
+                "check {} should treat a 404 as patched",
+                result.id
+            );
+        }
     }
 }
 
