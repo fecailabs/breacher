@@ -201,3 +201,27 @@ fn pulse_traversal_reports_unknown_on_erroring_server() {
     let result = run_one("cve-2019-11510", &server.url());
     assert_eq!(result.verdict, Verdict::Unknown);
 }
+
+#[test]
+fn apache_double_reports_unknown_on_500() {
+    let server = MockServer::start(&[MockRoute {
+        path: "/cgi-bin/....//....//....//....//etc/passwd",
+        reply: MockReply::text(500, "Internal Server Error", "boom\n"),
+    }]);
+    let result = run_one("cve-2021-42013", &server.url());
+    assert_eq!(result.verdict, Verdict::Unknown);
+}
+
+#[test]
+fn cisco_traversal_reports_unknown_on_erroring_server() {
+    let server = MockServer::erroring();
+    let result = run_one("cve-2020-3452", &server.url());
+    assert_eq!(result.verdict, Verdict::Unknown);
+}
+
+#[test]
+fn pulse_traversal_reports_patched_on_404s() {
+    let server = MockServer::start(&[]);
+    let result = run_one("cve-2019-11510", &server.url());
+    assert_eq!(result.verdict, Verdict::Patched);
+}
